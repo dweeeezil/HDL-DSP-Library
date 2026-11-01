@@ -1,0 +1,38 @@
+[
+ {
+  "name": "no snap: always step",
+  "file": "rtl/coef_smooth.sv",
+  "old": "                if (diff > -(XW+1)'(1 << K) && diff < (XW+1)'(1 << K))\n                    nxt = tgt;                                  // within one LSB: arrive\n                else\n                    nxt = cur_q + XW'(diff >>> K);              // one step toward it",
+  "new": "                nxt = cur_q + XW'(diff >>> K);"
+ },
+ {
+  "name": "step >>> (K-1)",
+  "file": "rtl/coef_smooth.sv",
+  "old": "nxt = cur_q + XW'(diff >>> K);",
+  "new": "nxt = cur_q + XW'(diff >>> (K - 1));"
+ },
+ {
+  "name": "current value without its fraction bits",
+  "file": "rtl/coef_smooth.sv",
+  "old": "if (en_q) cur[a_q] <= nxt;",
+  "new": "if (en_q) cur[a_q] <= (nxt >>> K) <<< K;"
+ },
+ {
+  "name": "updates without rd_en",
+  "file": "rtl/coef_smooth.sv",
+  "old": "if (en_q) cur[a_q] <= nxt;",
+  "new": "cur[a_q] <= nxt;"
+ },
+ {
+  "name": "write-back to the new address",
+  "file": "rtl/coef_smooth.sv",
+  "old": "if (en_q) cur[a_q] <= nxt;",
+  "new": "if (en_q) cur[rd_addr] <= nxt;"
+ },
+ {
+  "name": "snap boundary includes -2^K",
+  "file": "rtl/coef_smooth.sv",
+  "old": "if (diff > -(XW+1)'(1 << K) && diff",
+  "new": "if (diff >= -(XW+1)'(1 << K) && diff"
+ }
+]

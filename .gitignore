@@ -1,0 +1,6 @@
+build/
+*.jou
+*.log
+*.pb
+.Xil/
+xsim.dir/

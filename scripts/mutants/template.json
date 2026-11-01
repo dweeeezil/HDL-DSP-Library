@@ -1,0 +1,50 @@
+[
+ {
+  "name": "coef_swap on the first beat",
+  "file": "template/lib_template.sv",
+  "old": "assign coef_swap = in_valid && (in_ch == CW'(N - 1));",
+  "new": "assign coef_swap = in_valid && (in_ch == '0);"
+ },
+ {
+  "name": "coef_swap never",
+  "file": "template/lib_template.sv",
+  "old": "assign coef_swap = in_valid && (in_ch == CW'(N - 1));",
+  "new": "assign coef_swap = 1'b0;"
+ },
+ {
+  "name": "coef_rd always high",
+  "file": "template/lib_template.sv",
+  "old": "assign coef_rd   = in_valid;",
+  "new": "assign coef_rd   = 1'b1;"
+ },
+ {
+  "name": "no saturation",
+  "file": "template/lib_template.sv",
+  "old": "out_data <= (q > SAT_MAX) ? SW'(SAT_MAX) : (q < SAT_MIN) ? SW'(SAT_MIN) : SW'(q);",
+  "new": "out_data <= SW'(q);"
+ },
+ {
+  "name": "shift by GF - 1",
+  "file": "template/lib_template.sv",
+  "old": "q = p2 >>> GF;",
+  "new": "q = p2 >>> (GF - 1);"
+ },
+ {
+  "name": "output valid gated (beats lost: caught as a TIMEOUT)",
+  "file": "template/lib_template.sv",
+  "old": "out_valid <= v2; out_ch <= c2;",
+  "new": "out_valid <= v2 && v1; out_ch <= c2;"
+ },
+ {
+  "name": "binding: wrong ID",
+  "file": "template/lib_template_regs_axil.sv",
+  "old": "32'h5450_5001;",
+  "new": "32'h5450_5002;"
+ },
+ {
+  "name": "binding: CONFIG without N",
+  "file": "template/lib_template_regs_axil.sv",
+  "old": "{8'(N), 8'(0), 8'(GAIN_WIDTH), 8'(GAIN_FRAC)}",
+  "new": "{8'(0), 8'(0), 8'(GAIN_WIDTH), 8'(GAIN_FRAC)}"
+ }
+]
