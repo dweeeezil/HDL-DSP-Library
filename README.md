@@ -8,7 +8,7 @@ The split (FPGAmixer decision HD3, library-foundation decision LF5): **here** th
 
 | Path | What |
 |---|---|
-| `rtl/coef_bank_ram.sv` (+ `constraints/coef_bank_ram.xdc`, scoped) | a coefficient bank in RAM: shadow + two banks, COMMIT = copy then swap on `frame_i` (the block's `coef_swap`); a read port on the audio clock |
+| `rtl/coef_bank_ram.sv` (+ `constraints/coef_bank_ram.xdc`, scoped) | a coefficient bank in RAM: shadow + two banks, COMMIT = copy then swap on `frame_i` (the block's `coef_swap`); a read port on the audio clock, or `PORTS` of them that all swap on the same strobe (one handshake; for several readers of one table set, e.g. FPGAmixer's insert router) |
 | `rtl/axil_coef_window.sv` | the AXI4-Lite side of a coefficient window: header (ID, CONFIG, CTRL, COMMITS), WSTRB, store requests |
 | `rtl/coef_flat_reader.sv` | the same read port over a flat vector (constants, TBs); `LATCH` makes it swap like the bank |
 | `rtl/coef_smooth.sv` | click-free coefficients: a one-pole smoother on a read port, between bank and block; arrives exactly, never overshoots |

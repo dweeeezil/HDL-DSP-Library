@@ -1,0 +1,26 @@
+[
+ {
+  "name": "port 2 reads the other bank",
+  "file": "rtl/coef_bank_ram.sv",
+  "old": "q <= lram[{ack_tgl, rd_addr[gp*AW +: AW]}];",
+  "new": "q <= lram[{ack_tgl ^ (gp == 2), rd_addr[gp*AW +: AW]}];"
+ },
+ {
+  "name": "every port reads port 0's address",
+  "file": "rtl/coef_bank_ram.sv",
+  "old": "q <= lram[{ack_tgl, rd_addr[gp*AW +: AW]}];",
+  "new": "q <= lram[{ack_tgl, rd_addr[0 +: AW]}];"
+ },
+ {
+  "name": "port copies past 0 never written",
+  "file": "rtl/coef_bank_ram.sv",
+  "old": "if (cp_we && cp_lane_d == gl)",
+  "new": "if (cp_we && cp_lane_d == gl && gp == 0)"
+ },
+ {
+  "name": "port 1 on the wrong data lanes",
+  "file": "rtl/coef_bank_ram.sv",
+  "old": "assign rd_data[(gp*LANES + gl)*W +: W] = q;",
+  "new": "assign rd_data[(((gp == 1) ? 2 : gp)*LANES + gl)*W +: W] = q;"
+ }
+]
