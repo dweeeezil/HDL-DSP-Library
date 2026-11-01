@@ -25,6 +25,9 @@
 //      path, never an older bank.
 // Plus coef_flat_reader: fed a tagged flat vector, the same reader decodes
 // the same bank (layout equivalence).
+// PORTS > 1: port p reads the same words rotated by p (word (j + p) % DEPTH
+// in cycle j + 1), and must decode the same layout and, in every frame, the
+// SAME version as port 0 (SHARED: all ports swap on one strobe).
 // -----------------------------------------------------------------------------
 `timescale 1ns / 1ps
 
@@ -32,7 +35,8 @@ module bank_harness #(
     parameter int N_ROWS  = 5,
     parameter int ROW_LEN = 7,
     parameter int LANES   = 3,
-    parameter int ROUNDS  = 30
+    parameter int ROUNDS  = 30,
+    parameter int PORTS   = 1
 ) (
     input  logic aclk,
     input  logic mclk,
@@ -69,15 +73,25 @@ module bank_harness #(
     logic [31:0]      commits;
     logic [AW-1:0]    rd_addr;
     logic [LANES*W-1:0] rd_data, fr_data;
+    logic [PORTS*AW-1:0]       rd_addr_all;
+    logic [PORTS*LANES*W-1:0]  rd_data_all;
 
     coef_bank_ram #(.W (W), .N_ROWS (N_ROWS), .ROW_LEN (ROW_LEN), .LANES (LANES),
-                    .RESET_COEFS (RESET_BANK)) dut (
+                    .PORTS (PORTS), .RESET_COEFS (RESET_BANK)) dut (
         .aclk (aclk), .aresetn (aresetn),
         .st_valid (st_valid), .st_ready (st_ready), .st_we (st_we),
         .st_idx (st_idx), .st_wdata (st_wdata),
         .st_rvalid (st_rvalid), .st_rdata (st_rdata),
         .commit (commit), .busy (busy), .queued (queued), .commits (commits),
-        .mclk (mclk), .frame_i (frame), .rd_addr (rd_addr), .rd_data (rd_data));
+        .mclk (mclk), .frame_i (frame), .rd_addr (rd_addr_all), .rd_data (rd_data_all));
+
+    // port 0 = rd_addr/rd_data; port p reads the same words rotated by p
+    always_comb begin
+        rd_addr_all[0 +: AW] = rd_addr;
+        for (int p = 1; p < PORTS; p++)
+            rd_addr_all[p*AW +: AW] = (cyc >= 1 && cyc <= DEPTH) ? AW'((cyc - 1 + p) % DEPTH) : '0;
+    end
+    assign rd_data = rd_data_all[0 +: LANES*W];
 
     // coef_flat_reader on the same addresses, fed a fixed tagged bank (v = 99)
     coef_flat_reader #(.W (W), .N_ROWS (N_ROWS), .ROW_LEN (ROW_LEN), .LANES (LANES)) u_flat (
@@ -100,11 +114,22 @@ module bank_harness #(
     int  seen_versions [$];
     logic [LANES*W-1:0] got   [DEPTH];
     logic [LANES*W-1:0] got_f [DEPTH];
+    logic [LANES*W-1:0] got_p [PORTS][DEPTH];     // by word, de-rotated
 
     always @(posedge mclk) begin
         if (cyc >= 2 && cyc <= DEPTH + 1) begin
             got[cyc - 2]   = rd_data;
             got_f[cyc - 2] = fr_data;
+            for (int p = 1; p < PORTS; p++)
+                got_p[p][(cyc - 2 + p) % DEPTH] = rd_data_all[p*LANES*W +: LANES*W];
+        end
+        if (cyc == DEPTH + 1) begin : check_ports
+            bit bad_shared;
+            bad_shared = 0;
+            for (int p = 1; p < PORTS; p++)
+                for (int j = 0; j < DEPTH; j++)
+                    if (got_p[p][j] !== got[j]) bad_shared = 1;
+            if (bad_shared) fail("SHARED: a port read another word or bank than port 0");
         end
         if (cyc == DEPTH + 1) begin : check_frame
             int v0; bit mixed; bit bad_layout; bit bad_flat;
@@ -273,25 +298,28 @@ module tb_coef_bank_ram;
         cyc   <= frame ? 0 : (cyc >= 0 ? cyc + 1 : -1);
     end
 
-    int e_a, e_b;
-    bit d_a, d_b;
+    int e_a, e_b, e_c;
+    bit d_a, d_b, d_c;
     bank_harness #(.N_ROWS (5),  .ROW_LEN (7),  .LANES (3), .ROUNDS (30)) u_a (
         .aclk, .mclk, .frame, .cyc, .errors (e_a), .done (d_a));
     bank_harness #(.N_ROWS (12), .ROW_LEN (12), .LANES (1), .ROUNDS (20)) u_b (
         .aclk, .mclk, .frame, .cyc, .errors (e_b), .done (d_b));
+    bank_harness #(.N_ROWS (6),  .ROW_LEN (5),  .LANES (2), .ROUNDS (20), .PORTS (3)) u_c (
+        .aclk, .mclk, .frame, .cyc, .errors (e_c), .done (d_c));
 
     initial begin
-        wait (d_a && d_b);
+        wait (d_a && d_b && d_c);
         $display("5x7, 3 lanes : %0d errors", e_a);
         $display("12x12, 1 lane: %0d errors", e_b);
-        if (e_a + e_b == 0) $display("PASS tb_coef_bank_ram");
-        else                $display("FAIL tb_coef_bank_ram");
+        $display("6x5, 2 lanes, 3 ports: %0d errors", e_c);
+        if (e_a + e_b + e_c == 0) $display("PASS tb_coef_bank_ram");
+        else                      $display("FAIL tb_coef_bank_ram");
         $finish;
     end
 
     initial begin
         #200ms;
-        $display("FAIL tb_coef_bank_ram: timeout (done %0d %0d)", d_a, d_b);
+        $display("FAIL tb_coef_bank_ram: timeout (done %0d %0d %0d)", d_a, d_b, d_c);
         $finish;
     end
 

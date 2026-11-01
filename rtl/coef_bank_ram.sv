@@ -40,6 +40,13 @@
 //
 // ----- mclk side -----
 //   rd_addr -> rd_data one cycle later, from the active bank.
+//   PORTS > 1 (2026-10-31, for the insert router's tables): that many
+//             independent read ports, port p at rd_addr[p*AW +: AW] and
+//             rd_data[p*LANES*W +: LANES*W]. Each port has its own copy of
+//             the lane RAMs (written together), but they all follow ONE
+//             handshake, so every port swaps on the same strobe. (Separate
+//             banks with one COMMIT would not: each synchronizer could
+//             resolve the request a cycle apart, i.e. across a strobe.)
 //   frame_i : the frame strobe. A pending swap takes effect on the strobe
 //             edge: a read issued in the strobe cycle still sees the old bank,
 //             every later read the new one. A block reads one frame's
@@ -68,6 +75,7 @@ module coef_bank_ram #(
     parameter int N_ROWS  = 12,
     parameter int ROW_LEN = 12,
     parameter int LANES   = 1,
+    parameter int PORTS   = 1,      // read ports, all on the same banks
     parameter logic [N_ROWS*ROW_LEN*W-1:0] RESET_COEFS = '0,
     localparam int N_COEF = N_ROWS * ROW_LEN,
     localparam int PASSES = (N_ROWS + LANES - 1) / LANES,
@@ -95,13 +103,15 @@ module coef_bank_ram #(
     // ----- mclk domain -----
     input  logic             mclk,
     input  logic             frame_i,
-    input  logic [AW-1:0]    rd_addr,
-    output logic [LANES*W-1:0] rd_data
+    input  logic [PORTS*AW-1:0]       rd_addr,
+    output logic [PORTS*LANES*W-1:0]  rd_data
 );
 
     generate
         if (LANES < 1 || LANES > N_ROWS)
             $error("coef_bank_ram: LANES = %0d must be 1 .. N_ROWS (%0d)", LANES, N_ROWS);
+        if (PORTS < 1)
+            $error("coef_bank_ram: PORTS = %0d must be at least 1", PORTS);
     endgenerate
 
     // =========================================================================
@@ -267,24 +277,27 @@ module coef_bank_ram #(
     assign st_rdata = sh_rd;
 
     // =========================================================================
-    // Lane RAMs: two banks each, port A = aclk write, port B = mclk read
+    // Lane RAMs: two banks each, port A = aclk write, port B = mclk read;
+    // one copy per read port, all written alike, all read through ack_tgl
     // =========================================================================
-    genvar gl;
+    genvar gl, gp;
     generate
-        for (gl = 0; gl < LANES; gl++) begin : g_lane
-            (* ram_style = "block" *) logic [W-1:0] lram [2**(AW+1)];
-            logic [W-1:0] q;
+        for (gp = 0; gp < PORTS; gp++) begin : g_port
+            for (gl = 0; gl < LANES; gl++) begin : g_lane
+                (* ram_style = "block" *) logic [W-1:0] lram [2**(AW+1)];
+                logic [W-1:0] q;
 
-            initial for (int j = 0; j < 2**(AW+1); j++) lram[j] = '0;
+                initial for (int j = 0; j < 2**(AW+1); j++) lram[j] = '0;
 
-            always_ff @(posedge aclk)
-                if (cp_we && cp_lane_d == gl)
-                    lram[{bank_w, cp_word_d}] <= sh_rd;
+                always_ff @(posedge aclk)
+                    if (cp_we && cp_lane_d == gl)
+                        lram[{bank_w, cp_word_d}] <= sh_rd;
 
-            always_ff @(posedge mclk)
-                q <= lram[{ack_tgl, rd_addr}];
+                always_ff @(posedge mclk)
+                    q <= lram[{ack_tgl, rd_addr[gp*AW +: AW]}];
 
-            assign rd_data[gl*W +: W] = q;
+                assign rd_data[(gp*LANES + gl)*W +: W] = q;
+            end
         end
     endgenerate
 
