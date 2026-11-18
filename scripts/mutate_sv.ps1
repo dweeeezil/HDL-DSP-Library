@@ -13,7 +13,7 @@ $repo = (Resolve-Path "$PSScriptRoot\..").Path
 $work = Join-Path $env:TEMP "dsplib-mutcopy"
 if (Test-Path $work) { Remove-Item -Recurse -Force $work }
 New-Item -ItemType Directory $work | Out-Null
-foreach ($d in "rtl", "sim", "template", "constraints", "scripts") { Copy-Item -Recurse "$repo\$d" "$work\$d" }
+foreach ($d in "rtl", "sim", "template", "blocks", "model", "constraints", "scripts") { Copy-Item -Recurse "$repo\$d" "$work\$d" }
 
 function Run-Targets {
     $out = & "$work\scripts\xsim_regress.ps1" @Targets 2>&1 | Out-String

@@ -14,6 +14,9 @@ The split (FPGAmixer decision HD3, library-foundation decision LF5): **here** th
 | `rtl/coef_smooth.sv` | click-free coefficients: a one-pole smoother on a read port, between bank and block; arrives exactly, never overshoots |
 | `sim/pcm_stream_monitor.sv` | checks a PCM stream against the stream contract and a block's stated timing (`SPANS` for frames that cross strobes) |
 | `template/` | **the template block** `lib_template` (a per-channel gain as the example), its package, its binding `lib_template_regs_axil`, its TB: copy these to start a block |
+| `blocks/svf_eq/` | **the parametric EQ** `lib_svf_eq`: S channels × B bands of TPT state-variable sections, two lanes, error feedback; its package, its binding `lib_svf_eq_regs_axil` (8 KB window, two read ports on one bank), its TB (bit-exact against the model's vectors) |
+| `model/` | the reference models in Python (standard library only): `svf_eq.py` (the EQ, bit-true), the study that chose its formats, the vector generator `eq_vectors.py`, their tests |
+| `scripts/synth_ooc.tcl` | a block synthesized out of context, for its resources and timing |
 | `docs/stream_contract.md` | how samples move between blocks |
 | `docs/coefficient_contract.md` | how coefficients reach a block: read port, `coef_rd`, `coef_swap`, smoothing |
 | `docs/writing_a_block.md` | the steps, the header sections every block states, the TB and mutant pattern, the server side |
@@ -28,6 +31,8 @@ PowerShell, from the repo root (Vivado 2026.1's `xvlog`/`xelab`/`xsim` on the PA
 .\scripts\xsim_regress.ps1 template             # one
 .\scripts\mutate_sv.ps1 scripts\mutants\template.json template
 ```
+
+A target whose TB reads a model's vectors (`svf_eq`) runs the generator into its run directory first (Python 3 on the PATH). The models' own tests: `python -m unittest -v test_svf_eq` from `model/`.
 
 "Failed to launch child process (child exe not found)" is Windows Defender blocking the simulator: a tool failure, rerun it, never a verdict.
 

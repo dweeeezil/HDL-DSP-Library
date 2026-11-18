@@ -21,6 +21,7 @@ $root = (Resolve-Path "$PSScriptRoot\..").Path
 $rtl  = "$root\rtl"
 $sim  = "$root\sim"
 $tpl  = "$root\template"
+$eq   = "$root\blocks\svf_eq"
 
 # target = @(top module, defines, files)
 $targets = [ordered]@{
@@ -29,6 +30,15 @@ $targets = [ordered]@{
   template = @("tb_lib_template",  "", @("$tpl\lib_template_pkg.sv","$tpl\lib_template.sv","$tpl\lib_template_regs_axil.sv",
                                          "$rtl\axil_coef_window.sv","$rtl\coef_bank_ram.sv","$rtl\coef_flat_reader.sv",
                                          "$sim\pcm_stream_monitor.sv","$tpl\tb_lib_template.sv"))
+  svf_eq   = @("tb_lib_svf_eq",    "", @("$eq\lib_svf_eq_pkg.sv","$eq\lib_svf_eq.sv","$eq\lib_svf_eq_regs_axil.sv",
+                                         "$rtl\axil_coef_window.sv","$rtl\coef_bank_ram.sv","$rtl\coef_flat_reader.sv",
+                                         "$eq\tb_lib_svf_eq.sv"))
+}
+
+# Before compiling: targets whose TB reads vectors from a reference model
+# (model/), generated into the run directory so they always match the model.
+$pre = @{
+  svf_eq = @("$root\model\eq_vectors.py")
 }
 
 function Invoke-Limited([string]$dir, [scriptblock]$block, [object[]]$argsList, [int]$seconds) {
@@ -46,6 +56,10 @@ foreach ($name in $targets.Keys) {
   $dir = "$root\build\xsim_regress\$name"
   if (Test-Path $dir) { Remove-Item -Recurse -Force $dir }
   New-Item -ItemType Directory -Force $dir | Out-Null
+  if ($pre.ContainsKey($name)) {
+      $gen = & python $pre[$name][0] --out $dir 2>&1 | Out-String
+      if ($LASTEXITCODE -ne 0) { "{0,-12} FAIL (vectors)`n{1}" -f $name, $gen; $fails++; continue }
+  }
 
   $comp = Invoke-Limited $dir {
       param($d, $def, $files)
