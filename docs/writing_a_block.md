@@ -12,6 +12,7 @@ Every block starts from the template (`template/`) and follows the same pattern,
 6. **The TB:** a bit-exact model (64-bit), random coefficients and audio every frame with the extremes over-represented, the bank a `coef_flat_reader` with `LATCH` on the block's `coef_swap`, `pcm_stream_monitor` with `SPANS` and the stated timing, a count of real reads per frame, several sizes; and the binding over AXI4-Lite (ID, CONFIG, reset bank, nothing before COMMIT, the whole bank after it).
 7. **Mutants:** a list in `scripts/mutants/<block>.json` (one per deliberate fault: the swap point, the read strobe, the arithmetic's edges, the timing, the binding's header). Every one must be killed, or argued equivalent in the block's notes.
 8. **The regression:** a target in `scripts/xsim_regress.ps1`.
+9. **The netlist run:** a target in `scripts/netsim.ps1`. The same TB and vectors against Vivado's synthesized netlist must also pass bit-exact. XSim simulates the RTL as the standard says, but synthesis may build something else. `lib_svf_eq` passed in RTL and failed on the board (2026-11-18): Vivado 2026.1 trimmed a RAM of sign-extended words to 30 bits and dropped the sign. **Store raw samples in RAMs and widen them on the way out.**
 
 ## The header sections
 

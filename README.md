@@ -21,6 +21,7 @@ The split (FPGAmixer decision HD3, library-foundation decision LF5): **here** th
 | `docs/coefficient_contract.md` | how coefficients reach a block: read port, `coef_rd`, `coef_swap`, smoothing |
 | `docs/writing_a_block.md` | the steps, the header sections every block states, the TB and mutant pattern, the server side |
 | `scripts/xsim_regress.ps1`, `scripts/mutate_sv.ps1`, `scripts/mutants/` | the regression (XSim 2026.1, Windows) and the mutation runner |
+| `scripts/netsim.ps1` | a block's TB against its synthesized netlist (Vivado out of context, funcsim): catches synthesis that builds something other than the RTL |
 
 ## Running the tests
 
@@ -30,6 +31,7 @@ PowerShell, from the repo root (Vivado 2026.1's `xvlog`/`xelab`/`xsim` on the PA
 .\scripts\xsim_regress.ps1                      # every TB
 .\scripts\xsim_regress.ps1 template             # one
 .\scripts\mutate_sv.ps1 scripts\mutants\template.json template
+.\scripts\netsim.ps1 svf_eq                     # a block's TB on its synthesized netlist
 ```
 
 A target whose TB reads a model's vectors (`svf_eq`) runs the generator into its run directory first (Python 3 on the PATH). The models' own tests: `python -m unittest -v test_svf_eq` from `model/`.

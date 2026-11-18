@@ -115,9 +115,19 @@ module lib_svf_eq
     wire last_beat = in_valid && (in_ch == SLW'(S - 1));
     assign coef_swap = last_beat;
 
-    logic signed [SIG-1:0] in_buf [S];
+    // The raw samples; widened to SIG bits as band 0 reads them. NOT stored
+    // widened: Vivado 2026.1 synthesis trims a RAM of sign-extended, shifted
+    // words to 30 bits and loses the sign extension (a negative sample read
+    // back as a large positive one: +full scale out). XSim is right, the
+    // netlist wrong; found on the board 2026-11-18 (FPGAmixer
+    // docs/eq_proposal_2026-11-17.md sec. 7.7), caught since by the
+    // netlist run (scripts/netsim.ps1).
+    logic [SW-1:0] in_buf [S];
     always_ff @(posedge mclk)
-        if (in_valid) in_buf[in_ch] <= SIG'($signed(in_data)) <<< (DF - 23);
+        if (in_valid) in_buf[in_ch] <= in_data;
+    function automatic logic signed [SIG-1:0] widen(input logic [SW-1:0] x);
+        return SIG'($signed(x)) <<< (DF - 23);
+    endfunction
 
     // ===== lane 0's schedule; lane 1's is the same, D1 cycles later =====
     logic           run;
@@ -200,7 +210,7 @@ module lib_svf_eq
             logic signed [SIG-1:0] src_q;
             always_ff @(posedge mclk) begin
                 st_q <= st_mem[st_a];
-                if (gl == 0) src_q <= (iss_p[gl] == '0) ? in_buf[iss_s[gl]] : buf10[iss_s[gl]];
+                if (gl == 0) src_q <= (iss_p[gl] == '0) ? widen(in_buf[iss_s[gl]]) : buf10[iss_s[gl]];
                 else         src_q <= buf01[iss_s[gl]];
             end
 
