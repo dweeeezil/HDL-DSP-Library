@@ -1,0 +1,121 @@
+680 designs: 5 types x 8 freqs x gains x 5 Qs
+
+==============================================================================
+1. Coefficient ranges
+==============================================================================
+  a1: max |x|     0.9999   smallest nonzero |x| 9.668e-03   (integer bits 0)
+  a2: max |x|     0.4743   smallest nonzero |x| 8.429e-04   (integer bits 0)
+  a3: max |x|     0.9545   smallest nonzero |x| 7.165e-07   (integer bits 0)
+  m0: max |x|     5.6234   smallest nonzero |x| 1.778e-01   (integer bits 3)
+  m1: max |x|    32.5204   smallest nonzero |x| 2.068e-02   (integer bits 6)
+  m2: max |x|     4.6234   smallest nonzero |x| 4.988e-01   (integer bits 3)
+  g (g form): 8.500e-04 .. 5.7471   (integer bits 3)
+  -> m0..m2 need 6 integer bits; g needs 3
+
+==============================================================================
+2. Response error from the coefficients' rounding (worst over all designs, dB)
+==============================================================================
+  a form: AF (a1..a3 fraction bits), MF = 24
+    AF 20:   0.06323 dB   worst at ('peak', 20.0, 15.0, 10.0)
+    AF 24:   0.00357 dB   worst at ('peak', 20.0, 15.0, 10.0)
+    AF 28:   0.00018 dB   worst at ('peak', 20.0, 15.0, 10.0)
+    AF 32:   0.00001 dB   worst at ('peak', 20.0, 15.0, 10.0)
+    AF 34:   0.00001 dB   worst at ('highshelf', 20.0, -15.0, 10.0)
+    AF 36:   0.00001 dB   worst at ('highshelf', 40.0, -15.0, 10.0)
+  g form: GF = AF (g and a1 fraction bits), MF = 24
+    GF 16:   0.99577 dB   worst at ('peak', 20.0, -15.0, 10.0)
+    GF 18:   0.11839 dB   worst at ('peak', 20.0, -15.0, 10.0)
+    GF 20:   0.03857 dB   worst at ('peak', 20.0, 15.0, 10.0)
+    GF 22:   0.01138 dB   worst at ('highshelf', 20.0, -6.0, 10.0)
+    GF 24:   0.00221 dB   worst at ('lowpass', 20.0, 0.0, 10.0)
+    GF 26:   0.00060 dB   worst at ('highshelf', 20.0, -6.0, 10.0)
+  MF (m fraction bits), a form AF = 24
+    MF 14:   0.01184 dB   worst at ('lowshelf', 40.0, -15.0, 10.0)
+    MF 16:   0.00445 dB   worst at ('peak', 20.0, -15.0, 10.0)
+    MF 18:   0.00352 dB   worst at ('peak', 20.0, 15.0, 10.0)
+    MF 20:   0.00359 dB   worst at ('peak', 20.0, 15.0, 10.0)
+  MF (m fraction bits), g form GF = AF = 24
+    MF 12:   0.02697 dB   worst at ('lowshelf', 20000.0, -15.0, 10.0)
+    MF 14:   0.01211 dB   worst at ('highshelf', 20.0, -15.0, 10.0)
+    MF 16:   0.00221 dB   worst at ('lowpass', 20.0, 0.0, 10.0)
+    MF 18:   0.00221 dB   worst at ('highshelf', 20.0, -15.0, 10.0)
+    MF 20:   0.00221 dB   worst at ('lowpass', 20.0, 0.0, 10.0)
+
+==============================================================================
+3. State headroom (largest gain from the input to a state, over all designs and frequencies)
+==============================================================================
+  ic1: x   91.62 ( 7 bits above full scale)  at ('peak', 20000.0, 15.0, 10.0)
+  ic2: x   91.62 ( 7 bits above full scale)  at ('peak', 20000.0, 15.0, 10.0)
+  v1: x   23.71 ( 5 bits above full scale)  at ('peak', 20.0, 15.0, 10.0)
+  v2: x   23.71 ( 5 bits above full scale)  at ('peak', 20.0, 15.0, 10.0)
+  one band's output: x46.40 (6 bits)
+
+==============================================================================
+4. Smoother paths: largest spectral radius on any convex path (must be < 1)
+==============================================================================
+  a form: 475398 points on 9702 paths between settings: worst radius 0.999944197  STABLE
+     at (('peak', 20.0, 15.0, 10.0), ('lowshelf', 20.0, 15.0, 10.0), 0.98)
+     power-on (from all zeros, 99 targets): worst 0.999999971  at (('lowshelf', 20.0, 15.0, 0.1), 0.98)
+  g form: 475398 points on 9702 paths between settings: worst radius 8.594320055  UNSTABLE
+     at (('lowshelf', 20000.0, -15.0, 10.0), ('peak', 1000.0, 15.0, 10.0), 0.7)
+     power-on (from all zeros, 99 targets): worst 1.000000000  at (('lowshelf', 20.0, 15.0, 0.1), 0.98)
+  a form, every design's QUANTIZED coefficients (AF 24): worst radius 0.999944774
+
+==============================================================================
+5. Arithmetic noise: bit-true vs float with the SAME quantized coefficients
+==============================================================================
+  input: white noise -30 dBFS, 16384 samples; the 24-bit output's own rounding floor is -149.3 dBFS
+  a form, AF 24, MF 18; EF = error feedback on the two state sums
+  case                                          DF23     DF23 EF        DF27     DF27 EF        DF31     DF31 EF   (residual rms, dBFS, at the 24-bit output)
+  ('lowshelf', 20.0, 15.0, 0.7071)            -103.7      -132.1      -124.9      -148.4      -147.7      -149.3
+  ('lowshelf', 20.0, -15.0, 0.7071)           -120.4      -143.7      -143.6      -149.2      -149.2      -149.3
+  ('peak', 20.0, 15.0, 10.0)                  -119.2      -148.9      -141.8      -149.2      -149.1      -149.2
+  ('peak', 20.0, -15.0, 10.0)                 -127.7      -148.9      -147.4      -149.2      -149.2      -149.2
+  ('highpass', 20.0, 0.0, 0.7071)             -115.1      -140.8      -138.1      -149.2      -149.2      -149.3
+  ('lowpass', 20.0, 0.0, 0.7071)              -115.5      -146.2      -139.5      -149.1      -149.1      -149.2
+  ('peak', 1000.0, 15.0, 0.1)                 -114.1      -120.2      -138.2      -143.1      -149.1      -149.2
+  ('highshelf', 20000.0, 15.0, 0.7071)        -132.2      -129.5      -148.5      -147.8      -149.3      -149.3
+  ('peak', 20000.0, -15.0, 10.0)              -148.8      -147.9      -149.2      -149.2      -149.3      -149.3
+  deadband / limit cycles: noise, then 8 s of silence; the 24-bit output in the last 1 s
+  (a 20 Hz Q 10 peak rings down with a time constant of ~0.35 s: 8 s is ~23 of them)
+    DF23: largest |output| after the input stopped: 1184 LSB (('lowshelf', 20.0, 15.0, 0.7071))
+    DF23 EF: largest |output| after the input stopped: 1 LSB (('peak', 20000.0, -15.0, 10.0))
+    DF27: largest |output| after the input stopped: 24 LSB (('highpass', 20.0, 0.0, 0.7071))
+    DF27 EF: largest |output| after the input stopped: 0 LSB
+    DF31: largest |output| after the input stopped: 1 LSB (('lowshelf', 20.0, -15.0, 0.7071))
+    DF31 EF: largest |output| after the input stopped: 0 LSB
+
+==============================================================================
+6. Bit-true sweeps: target jumps, the smoother (K = 8) moves the coefficients, a sine plays
+==============================================================================
+  sine 997 Hz at 0.1 FS; 'peak' = the largest |output| during the 1 s transition,
+  'steady' = the larger of the two settings' outputs
+  a form ('peak', 20.0, 15.0, 10.0)             -> ('peak', 20000.0, -15.0, 0.1)     : peak 0.098 FS (steady 0.100), 0 saturated
+  a form ('peak', 20000.0, 15.0, 10.0)          -> ('peak', 20.0, 15.0, 10.0)        : peak 0.103 FS (steady 0.100), 0 saturated
+  a form ('lowshelf', 20.0, 15.0, 10.0)         -> ('highshelf', 20000.0, 15.0, 10.0): peak 0.457 FS (steady 0.100), 0 saturated
+  a form ('highpass', 20.0, 0.0, 10.0)          -> ('lowpass', 20000.0, 0.0, 0.1)    : peak 0.099 FS (steady 0.100), 0 saturated
+  a form ('peak', 997.0, -15.0, 10.0)           -> ('peak', 997.0, 15.0, 10.0)       : peak 0.562 FS (steady 0.562), 0 saturated
+  a form None                                   -> ('peak', 1000.0, 15.0, 10.0)      : peak 0.557 FS (steady 0.557), 0 saturated
+  g form ('peak', 20.0, 15.0, 10.0)             -> ('peak', 20000.0, -15.0, 0.1)     : peak 1.000 FS (steady 0.100), 683 saturated
+  g form ('peak', 20000.0, 15.0, 10.0)          -> ('peak', 20.0, 15.0, 10.0)        : peak 1.000 FS (steady 0.100), 830 saturated
+  g form ('lowshelf', 20.0, 15.0, 10.0)         -> ('highshelf', 20000.0, 15.0, 10.0): peak 1.000 FS (steady 0.100), 2160 saturated
+  g form ('highpass', 20.0, 0.0, 10.0)          -> ('lowpass', 20000.0, 0.0, 0.1)    : peak 1.000 FS (steady 0.100), 685 saturated
+  g form ('peak', 997.0, -15.0, 10.0)           -> ('peak', 997.0, 15.0, 10.0)       : peak 0.562 FS (steady 0.562), 0 saturated
+  g form None                                   -> ('peak', 1000.0, 15.0, 10.0)      : peak 0.557 FS (steady 0.557), 0 saturated
+  type changes through flat (the server's sequence), a form:
+    ('lowshelf', 20.0, 15.0, 10.0)     -> ('highshelf', 20000.0, 15.0, 10.0) direct   : peak 0.454 FS (steady 0.100)
+    ('lowshelf', 20.0, 15.0, 10.0)     -> ('highshelf', 20000.0, 15.0, 10.0) via flat : peak 0.101 FS (steady 0.100)
+    ('highpass', 20.0, 0.0, 10.0)      -> ('lowpass', 20000.0, 0.0, 0.1)     direct   : peak 0.101 FS (steady 0.100)
+    ('highpass', 20.0, 0.0, 10.0)      -> ('lowpass', 20000.0, 0.0, 0.1)     via flat : peak 0.101 FS (steady 0.100)
+
+==============================================================================
+7. DSP48E2 (27 x 18 signed) per lane
+==============================================================================
+  (headroom HB = 7 bits; MF 18, m 25 bits; error feedback adds two
+   remainders per band to the state memory and an adder each, no multiplies)
+  a form, AF 24, DF 23      : 14 DSPs per lane, 28 for 2 lanes   (a 26 b, m 25 b, signal 31 b)
+  a form, AF 24, DF 27      : 14 DSPs per lane, 28 for 2 lanes   (a 26 b, m 25 b, signal 35 b)
+  a form, AF 24, DF 31      : 21 DSPs per lane, 42 for 2 lanes   (a 26 b, m 25 b, signal 39 b)
+  g form, GF/AF 24, DF 27   : 16 DSPs per lane, 32 for 2 lanes   (g 28 b, a1 26 b, m 25 b, signal 35 b)
+
+(done in 37 s)
