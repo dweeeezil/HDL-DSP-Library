@@ -35,12 +35,18 @@
 // Signed coefficients (W bits, two's complement: the Q2.16 gains). The
 // current values start at 0 (no reset: the RAM's configuration value), so
 // after power-up every coefficient fades in from 0 (the user, 2026-10-26, Q2).
+//
+// NOSMOOTH (2026-11-22, the dynamics block): lane l with NOSMOOTH[l] = 1 is
+// passed through unsmoothed: the read returns the bank's word as it is, in
+// the same cycle as the smoothed lanes. For words a glide would garble
+// (integers, packed fields, a mantissa with its exponent). Default: none.
 // -----------------------------------------------------------------------------
 module coef_smooth #(
     parameter int W     = 18,     // coefficient width
     parameter int DEPTH = 20,     // words (the block's read-port depth)
     parameter int LANES = 1,      // coefficients per word
     parameter int K     = 8,      // tau = 2^K reads (frames)
+    parameter logic [LANES-1:0] NOSMOOTH = '0,   // lanes passed through as they are
     localparam int AW   = (DEPTH > 1) ? $clog2(DEPTH) : 1,
     localparam int XW   = W + K   // a current value: W bits + K fraction bits
 ) (
@@ -86,7 +92,9 @@ module coef_smooth #(
             always_comb begin
                 tgt  = XW'($signed(bk_data[gl*W +: W])) <<< K;
                 diff = (XW+1)'(tgt) - (XW+1)'(cur_q);
-                if (diff > -(XW+1)'(1 << K) && diff < (XW+1)'(1 << K))
+                if (NOSMOOTH[gl])
+                    nxt = tgt;                                  // not smoothed: the word as it is
+                else if (diff > -(XW+1)'(1 << K) && diff < (XW+1)'(1 << K))
                     nxt = tgt;                                  // within one LSB: arrive
                 else
                     nxt = cur_q + XW'(diff >>> K);              // one step toward it

@@ -26,6 +26,7 @@
 module smooth_unit #(
     parameter int W = 18, DEPTH = 20, LANES = 1, K = 3,
     parameter int PHASES = 40,           // target changes
+    parameter logic [LANES-1:0] NOSMOOTH = '0,
     localparam int AW = (DEPTH > 1) ? $clog2(DEPTH) : 1
 ) (
     input  logic mclk,
@@ -48,7 +49,7 @@ module smooth_unit #(
     // instead, so word t lane l = flat[(t*LANES + l)*W]
     coef_flat_reader #(.W (LANES*W), .N_ROWS (DEPTH), .ROW_LEN (1), .LANES (1), .LATCH (1)) u_bank (
         .mclk, .frame_i (swap), .coefs_flat (flat), .rd_addr (bk_addr), .rd_data (bk_data));
-    coef_smooth #(.W (W), .DEPTH (DEPTH), .LANES (LANES), .K (K)) dut (
+    coef_smooth #(.W (W), .DEPTH (DEPTH), .LANES (LANES), .K (K), .NOSMOOTH (NOSMOOTH)) dut (
         .mclk, .rd_addr, .rd_en, .rd_data, .bk_addr, .bk_data);
 
     // ----- model -----
@@ -58,13 +59,15 @@ module smooth_unit #(
     int           since [DEPTH][LANES];             // reads since the target changed
     int           err = 0;
 
-    function automatic longint step(input longint c, input logic [W-1:0] t);
+    function automatic longint step(input longint c, input logic [W-1:0] t, input bit jump);
         longint tx, d;
         tx = longint'($signed(t)) <<< K;
         d  = tx - c;
+        if (jump) return tx;                       // a NOSMOOTH lane: the target at once
         if (d > -ONE && d < ONE) return tx;
         return c + (d >>> K);
     endfunction
+    int jumps = 0;                                 // NOSMOOTH lanes that changed by more than a step
     function automatic longint sw(input logic [W-1:0] v); return longint'($signed(v)); endfunction
 
     // what each edge's read expects in the next cycle
@@ -80,7 +83,9 @@ module smooth_unit #(
             exp_t = int'(rd_addr);
             for (int l = 0; l < LANES; l++) begin
                 longint n;
-                n = step(cur[exp_t][l], bank[exp_t][l]);
+                n = step(cur[exp_t][l], bank[exp_t][l], NOSMOOTH[l]);
+                if (NOSMOOTH[l] && n != cur[exp_t][l] && (n - cur[exp_t][l] >= ONE * 4 || cur[exp_t][l] - n >= ONE * 4))
+                    jumps++;
                 cur[exp_t][l] = n;
                 exp_d[l]   = W'(n >>> K);
                 exp_tgt[l] = bank[exp_t][l];
@@ -181,7 +186,8 @@ module smooth_unit #(
         done = 1;
     end
 
-    assign errors = err + ((done && arrivals == 0) ? 1 : 0);   // the exact-arrival check must have run
+    // the exact-arrival check must have run, and a NOSMOOTH lane must have jumped
+    assign errors = err + ((done && arrivals == 0) ? 1 : 0) + ((done && NOSMOOTH != '0 && jumps == 0) ? 1 : 0);
 endmodule
 
 
@@ -190,22 +196,27 @@ module tb_coef_smooth;
     logic mclk = 0;
     always #5 mclk = ~mclk;
 
-    int ea [4], ra [4], aa [4];
-    bit da [4];
+    int ea [5], ra [5], aa [5];
+    bit da [5];
     smooth_unit #(.DEPTH (20), .LANES (1), .K (3))                u_a0 (.mclk, .errors (ea[0]), .reads (ra[0]), .arrivals (aa[0]), .done (da[0]));
     smooth_unit #(.DEPTH (5),  .LANES (3), .K (2))                u_a1 (.mclk, .errors (ea[1]), .reads (ra[1]), .arrivals (aa[1]), .done (da[1]));
     smooth_unit #(.DEPTH (1),  .LANES (1), .K (1))                u_a2 (.mclk, .errors (ea[2]), .reads (ra[2]), .arrivals (aa[2]), .done (da[2]));
     smooth_unit #(.DEPTH (2),  .LANES (2), .K (8), .PHASES (10))  u_a3 (.mclk, .errors (ea[3]), .reads (ra[3]), .arrivals (aa[3]), .done (da[3]));
+    // NOSMOOTH (the dynamics block): lanes 1 and 3 pass through, 0 and 2 glide
+    smooth_unit #(.DEPTH (6),  .LANES (4), .K (4), .NOSMOOTH (4'b1010))
+                                                                  u_a4 (.mclk, .errors (ea[4]), .reads (ra[4]), .arrivals (aa[4]), .done (da[4]));
 
     initial begin
         int total;
-        wait (da[0] && da[1] && da[2] && da[3]);
+        wait (da[0] && da[1] && da[2] && da[3] && da[4]);
         repeat (4) @(posedge mclk);
         $display("  20 words x 1 lane, K 3: %0d reads, %0d checked at the bound, %0d errors", ra[0], aa[0], ea[0]);
         $display("   5 words x 3 lanes, K 2: %0d reads, %0d checked at the bound, %0d errors", ra[1], aa[1], ea[1]);
         $display("   1 word  x 1 lane, K 1: %0d reads, %0d checked at the bound, %0d errors", ra[2], aa[2], ea[2]);
         $display("   2 words x 2 lanes, K 8: %0d reads, %0d checked at the bound, %0d errors", ra[3], aa[3], ea[3]);
-        total = ea[0] + ea[1] + ea[2] + ea[3];
+        $display("   6 words x 4 lanes, K 4, NOSMOOTH 1010: %0d reads, %0d checked at the bound, %0d jumps, %0d errors",
+                 ra[4], aa[4], u_a4.jumps, ea[4]);
+        total = ea[0] + ea[1] + ea[2] + ea[3] + ea[4];
         if (total == 0) $display("PASS: tb_coef_smooth");
         else            $display("FAIL: tb_coef_smooth - %0d errors", total);
         $finish;

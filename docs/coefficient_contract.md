@@ -29,6 +29,8 @@ Each bank commits independently, so which frame a commit first reaches differs p
 
 `coef_smooth` sits on a read port between the bank and the block, the same port on both sides, so neither knows it is there. On each real read (`coef_rd`) it moves the coefficient's current value one-pole toward the bank's target (`cur += (target − cur) >>> K`, K extra fraction bits, a snap within one LSB), so it **arrives exactly** and **never overshoots**; τ = 2^K frames (FPGAmixer: K = 8, 5.3 ms). It relies on the once-per-frame rule.
 
+A lane whose words must not glide (an integer, a packed field, a mantissa with its exponent) is named in the smoother's `NOSMOOTH` mask and passes through unsmoothed, in the same cycle as the others. A block with such words states its mask in its package (`lib_dynamics_pkg::NOSMOOTH_LANES`) and lays out its words so that a lane means the same kind of word in every entry.
+
 **A block states whether its coefficients may be smoothed this way.** Gains and crosspoints may. A coefficient set whose intermediate values aren't safe (decision LF4: e.g. some filter forms) states **crossfade** instead: the block runs the old and the new set for a few ms and fades between them, and no smoother goes on its port.
 
 ## Sources
