@@ -25,6 +25,7 @@ $ErrorActionPreference = "Continue"
 $root = (Resolve-Path "$PSScriptRoot\..").Path
 $rtl  = "$root\rtl"
 $eq   = "$root\blocks\svf_eq"
+$dyn  = "$root\blocks\dynamics"
 $part = "xczu3eg-sfvc784-1-e"
 
 # name = @(block top, block files (synthesized), TB top, TB-side files (simulated as RTL),
@@ -34,6 +35,10 @@ $targets = [ordered]@{
              "tb_lib_svf_eq", @("$eq\lib_svf_eq_pkg.sv", "$rtl\coef_flat_reader.sv"),
              "$eq\tb_lib_svf_eq.sv", "lib_svf_eq #(.S (S), .B (B)) dut (", "lib_svf_eq dut (",
              "$root\model\eq_vectors.py")
+  dynamics = @("lib_dynamics", @("$dyn\lib_dynamics_pkg.sv", "$dyn\lib_dynamics.sv"),
+             "tb_lib_dynamics", @("$dyn\lib_dynamics_pkg.sv", "$rtl\coef_flat_reader.sv", "$rtl\coef_smooth.sv"),
+             "$dyn\tb_lib_dynamics.sv", "lib_dynamics #(.S (S)) dut (", "lib_dynamics dut (",
+             "$root\model\dyn_vectors.py")
 }
 
 $fails = 0

@@ -22,6 +22,7 @@ $rtl  = "$root\rtl"
 $sim  = "$root\sim"
 $tpl  = "$root\template"
 $eq   = "$root\blocks\svf_eq"
+$dyn  = "$root\blocks\dynamics"
 
 # target = @(top module, defines, files)
 $targets = [ordered]@{
@@ -33,12 +34,16 @@ $targets = [ordered]@{
   svf_eq   = @("tb_lib_svf_eq",    "", @("$eq\lib_svf_eq_pkg.sv","$eq\lib_svf_eq.sv","$eq\lib_svf_eq_regs_axil.sv",
                                          "$rtl\axil_coef_window.sv","$rtl\coef_bank_ram.sv","$rtl\coef_flat_reader.sv",
                                          "$eq\tb_lib_svf_eq.sv"))
+  dynamics = @("tb_lib_dynamics",  "", @("$dyn\lib_dynamics_pkg.sv","$dyn\lib_dynamics.sv","$dyn\lib_dynamics_regs_axil.sv",
+                                         "$rtl\axil_coef_window.sv","$rtl\coef_bank_ram.sv","$rtl\coef_flat_reader.sv",
+                                         "$rtl\coef_smooth.sv","$dyn\tb_lib_dynamics.sv"))
 }
 
 # Before compiling: targets whose TB reads vectors from a reference model
 # (model/), generated into the run directory so they always match the model.
 $pre = @{
-  svf_eq = @("$root\model\eq_vectors.py")
+  svf_eq   = @("$root\model\eq_vectors.py")
+  dynamics = @("$root\model\dyn_vectors.py")
 }
 
 function Invoke-Limited([string]$dir, [scriptblock]$block, [object[]]$argsList, [int]$seconds) {

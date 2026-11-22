@@ -11,11 +11,12 @@ The split (FPGAmixer decision HD3, library-foundation decision LF5): **here** th
 | `rtl/coef_bank_ram.sv` (+ `constraints/coef_bank_ram.xdc`, scoped) | a coefficient bank in RAM: shadow + two banks, COMMIT = copy then swap on `frame_i` (the block's `coef_swap`); a read port on the audio clock, or `PORTS` of them that all swap on the same strobe (one handshake; for several readers of one table set, e.g. FPGAmixer's insert router) |
 | `rtl/axil_coef_window.sv` | the AXI4-Lite side of a coefficient window: header (ID, CONFIG, CTRL, COMMITS), WSTRB, store requests |
 | `rtl/coef_flat_reader.sv` | the same read port over a flat vector (constants, TBs); `LATCH` makes it swap like the bank |
-| `rtl/coef_smooth.sv` | click-free coefficients: a one-pole smoother on a read port, between bank and block; arrives exactly, never overshoots |
+| `rtl/coef_smooth.sv` | click-free coefficients: a one-pole smoother on a read port, between bank and block; arrives exactly, never overshoots; `NOSMOOTH` lanes pass through as they are |
 | `sim/pcm_stream_monitor.sv` | checks a PCM stream against the stream contract and a block's stated timing (`SPANS` for frames that cross strobes) |
 | `template/` | **the template block** `lib_template` (a per-channel gain as the example), its package, its binding `lib_template_regs_axil`, its TB: copy these to start a block |
 | `blocks/svf_eq/` | **the parametric EQ** `lib_svf_eq`: S channels × B bands of TPT state-variable sections, two lanes, error feedback; its package, its binding `lib_svf_eq_regs_axil` (8 KB window, two read ports on one bank), its TB (bit-exact against the model's vectors) |
-| `model/` | the reference models in Python (standard library only): `svf_eq.py` (the EQ, bit-true), the study that chose its formats, the vector generator `eq_vectors.py`, their tests |
+| `blocks/dynamics/` | **dynamics** `lib_dynamics`: S channels, each a compressor, expander or gate, with a key input, a key high-pass and group-linked detectors, two passes per frame; its package, its binding `lib_dynamics_regs_axil` (4 KB window, one read port, two entries per slot), its TB (bit-exact against the model's vectors, behind a `coef_smooth` with the block's `NOSMOOTH_LANES`) |
+| `model/` | the reference models in Python (standard library only): `svf_eq.py` (the EQ, bit-true) and `dynamics.py` (the dynamics, bit-true), the studies that chose their formats, the vector generators `eq_vectors.py` and `dyn_vectors.py`, their tests |
 | `scripts/synth_ooc.tcl` | a block synthesized out of context, for its resources and timing |
 | `docs/stream_contract.md` | how samples move between blocks |
 | `docs/coefficient_contract.md` | how coefficients reach a block: read port, `coef_rd`, `coef_swap`, smoothing |
@@ -34,7 +35,7 @@ PowerShell, from the repo root (Vivado 2026.1's `xvlog`/`xelab`/`xsim` on the PA
 .\scripts\netsim.ps1 svf_eq                     # a block's TB on its synthesized netlist
 ```
 
-A target whose TB reads a model's vectors (`svf_eq`) runs the generator into its run directory first (Python 3 on the PATH). The models' own tests: `python -m unittest -v test_svf_eq` from `model/`.
+A target whose TB reads a model's vectors (`svf_eq`, `dynamics`) runs the generator into its run directory first (Python 3 on the PATH). The models' own tests: `python -m unittest -v test_svf_eq test_dynamics` from `model/`.
 
 "Failed to launch child process (child exe not found)" is Windows Defender blocking the simulator: a tool failure, rerun it, never a verdict.
 
