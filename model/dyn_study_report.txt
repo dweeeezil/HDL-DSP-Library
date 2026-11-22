@@ -1,0 +1,117 @@
+dyn_study.py: dynamics.py, 14 words per slot
+
+==============================================================================
+1. The words (one slot): ranges over the user's settings
+==============================================================================
+  6912 settings at the extremes, all quantized without overflow
+  word     width signed smoothed          min          max
+  ctl          8  False    False          248          254
+  t           22   True     True      -653118            0
+  s           18   True     True            0        77824
+  hw          20   True     True            0       130624
+  inv2w       18   True     True            0       123302
+  rho         22   True     True            0      2096497
+  hyst        18   True     True        32656        32656
+  makeup      20   True     True            0       261247
+  a_inc       23  False    False       351472      2430879
+  a_dec       23  False    False       351472      2430879
+  hold        17  False    False            0        96000
+  hpf_g       18   True    False            0        68654
+  hpf_a1      18   True    False            0        65415
+  hpf_k       18   True    False            0        92682
+  -> 14 words per slot, 448 for 32 slots (a 4 KB window holds 1,024)
+
+==============================================================================
+2. log2 and exp2 (128 linear segments, 16 fraction bits)
+==============================================================================
+  log2: worst 0.00026 dB over 147455 magnitudes (at |k| = 1076863)
+  exp2: worst 0.00015 dB over all 65,536 fractions (at f = 7938)
+  exp2(0) = (65536, 0): exactly 1.0 (2^16, shift 0)
+
+==============================================================================
+3. The static curve, end to end: level -> gain (no ballistics), dB
+==============================================================================
+  compressor hard knee: worst 0.0059 dB (threshold -60.0, ratio 10.0, knee 0.0, makeup 24.0, level -0.75 dBFS)
+  compressor soft knee: worst 0.0059 dB (threshold -60.0, ratio 10.0, knee 1.0, makeup 24.0, level -0.75 dBFS)
+  expander   hard knee: worst 0.0045 dB (threshold 0.0, ratio 1.2, knee 0.0, makeup 0.0, level -89.50 dBFS)
+  expander   soft knee: worst 0.0379 dB (threshold -20.0, ratio 20.0, knee 24.0, makeup 0.0, level -22.00 dBFS)
+  (166060 points, 0 s; the float side uses the exact settings, so this includes the words' rounding)
+
+==============================================================================
+4. Time constants: the 63 % point, and the exact settle (a 10 dB step)
+==============================================================================
+                 ms  exact n63  fixed n63    error  fixed: exact at  float: 0.001 dB at
+  attack       0.05        2.4          3   25.00%               30                  22
+  attack       0.10        4.8          5    4.17%               59                  44
+  attack       1.00       48.0         49    2.08%              585                 442
+  attack      10.00      480.0        481    0.21%             5846                4421
+  attack     100.00     4800.0       4801    0.02%            58338               44210
+  attack     200.00     9600.0       9601    0.01%           116627               88419
+  release      5.00      240.0        241    0.42%             2923                2210
+  release     50.00     2400.0       2401    0.04%            29236               22105
+  release    150.00     7200.0       7201    0.01%            87799               66314
+  release   1000.00    48000.0      48001    0.00%           601027              442096
+  release   5000.00   240000.0     240001    0.00%          2635327             2210482
+  (n63 in samples; 'exact at': the first sample the state equals its target, after which it stays)
+
+==============================================================================
+5. Arithmetic noise: a slow release under a sine (gain zipper)
+==============================================================================
+  4:1 at -20 dBFS, a -3 dBFS burst then -24 dBFS for 3 s, release 5 s (the gain starts -12.6 dB)
+  fixed vs float (same words), during the release: SNR 101.8 dB
+  the 24-bit output's own rounding alone would give 113.0 dB
+
+==============================================================================
+6. Identity: bit-exact, and the removal's way there
+==============================================================================
+  all-zero words (the reset state): 48002 random samples, full scale incl.: bit-exact
+  removal (fade to identity, release forced to     5 ms) from 10:1 at -30 dBFS +6 dB on noise: bit-exact from 75 ms, and after
+  removal (fade to identity, release forced to    20 ms) from 10:1 at -30 dBFS +6 dB on noise: bit-exact from 262 ms, and after
+  removal (fade to identity, release forced to   150 ms) from 10:1 at -30 dBFS +6 dB on noise: bit-exact from 1943 ms, and after
+
+==============================================================================
+7. Linked slots: one detector for the group
+==============================================================================
+  a loud left, a quiet right, 4:1 at -30 dBFS: linked gains identical in 48000/48000 samples; unlinked in 2/48000
+
+==============================================================================
+8. The key high-pass (2nd order, Q 0.707): two formats
+==============================================================================
+  A: the EQ's a form at EQ_FMT (35-bit signals, 26-bit coefficients: 2 DSPs a product)
+  B: the g form, 27-bit signals, 18-bit g / a1 / k, error feedback (1 DSP a product)
+   corner  A resp err  B resp err   B radius
+       20     0.0001dB     0.0150dB  0.9981537
+       30     0.0002dB     0.0130dB  0.9972229
+       50     0.0001dB     0.0115dB  0.9953766
+      100     0.0001dB     0.0029dB  0.9907837
+      200     0.0001dB     0.0003dB  0.9816590
+      500     0.0000dB     0.0002dB  0.9547735
+  B with error feedback,   20 Hz: DC residual after 2 s of a -6 dBFS DC: 0 LSB (none)
+  B without error feedback,   20 Hz: DC residual after 2 s of a -6 dBFS DC: 748 LSB (-81 dBFS)
+  B with error feedback,  100 Hz: DC residual after 2 s of a -6 dBFS DC: 0 LSB (none)
+  B without error feedback,  100 Hz: DC residual after 2 s of a -6 dBFS DC: 84 LSB (-100 dBFS)
+  B with error feedback,  500 Hz: DC residual after 2 s of a -6 dBFS DC: 0 LSB (none)
+  B without error feedback,  500 Hz: DC residual after 2 s of a -6 dBFS DC: 1 LSB (-138 dBFS)
+  B at 100 Hz, a -60 dBFS 1 kHz sine: SNR vs float 76.4 dB (the detector needs ~0.01 dB of level, i.e. ~60 dB)
+
+==============================================================================
+9. The smoother (coef_smooth, K = 8): the largest gain step per sample
+==============================================================================
+  makeup 0 -> +24 dB                                   smoothed  0.0937 dB   unsmoothed  24.000 dB
+  threshold 0 -> -60 dBFS at inf:1, 0.05 ms attack     smoothed  0.1954 dB   unsmoothed  18.394 dB
+  ratio 1:1 -> inf:1 at -40 dBFS, 0.05 ms attack       smoothed  0.1282 dB   unsmoothed  11.579 dB
+  a gate's range 0 -> -80 dB (closed)                  smoothed  0.1189 dB   unsmoothed   0.333 dB
+
+==============================================================================
+10. DSP48E2 (27 x 18 signed) per block, one product each
+==============================================================================
+   4  key high-pass (B): g v3, a1 (ic1 + t), g v1, k v1
+   1  log2: the segment's slope x the fraction
+   2  knee: q x q, then x inv2w
+   1  slope: s x v
+   1  ballistics: d x mant
+   1  exp2: the segment's slope x the fraction
+   1  gain: x (24 b) x m (17 b)
+  11  in all (the key high-pass at format A instead: +6)
+
+(8 s)
