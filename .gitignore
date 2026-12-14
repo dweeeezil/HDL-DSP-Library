@@ -5,3 +5,4 @@ build/
 .Xil/
 xsim.dir/
 __pycache__/
+clockInfo.txt
